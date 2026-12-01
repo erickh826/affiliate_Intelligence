@@ -181,11 +181,11 @@ jobs:
 
 ### 5.2 Bot cron — `bot-cron.yml`
 
-Runs daily at 02:00 UTC (`--batch 5`). `workflow_dispatch` stays available for a manual run and accepts `batch` (default `1`). The workflow commits new MDX, FAQ JSON, affiliate maps, and `data/keywords.db` only when `github.ref` is `refs/heads/main`. A dispatch on another branch runs the bot and does not push to `main`. It does not commit deletions under those paths, so a run cannot remove an article already on `main`.
+Runs daily at 02:00 UTC (`--batch 5`). `workflow_dispatch` stays available for a manual run and accepts `batch` (default `1`). The workflow commits new MDX, FAQ JSON, affiliate maps, licensed photos under `apps/web/public/media/`, and `data/keywords.db` only when `github.ref` is `refs/heads/main`. A dispatch on another branch runs the bot and does not push to `main`. It does not commit deletions under those paths, so a run cannot remove an article already on `main`.
 
 GitHub turns scheduled workflows off on a public repository after 60 days without repository activity (`disabled_inactivity`). The `cron` key in the file does not fire while that state is set. Re-enable from the Actions tab or with `gh workflow enable bot-cron.yml`.
 
-If `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `FIRECRAWL_API_KEY` is empty, the job fails before `main.py` runs and does not commit. `PERPLEXITY_API_KEY` is optional. Research comes from a Google Drive packet when `GOOGLE_SERVICE_ACCOUNT_JSON` and `DRIVE_FOLDER_ID` are set. A keyword with no packet is skipped, not failed, when Perplexity is unset or returns quota/401/402/403. A batch of only those skips exits 0 and does not commit. See [drive-research.md](./drive-research.md). Per-article quality-gate failures still mark that keyword `failed` and the batch continues. Outline generation tries OpenAI first and, on failure, Anthropic (`ANTHROPIC_MODEL_WRITING` with the existing `ANTHROPIC_API_KEY`, without `temperature`). Client-side SDK errors are `LLMAPIError`. If OpenAI failed for quota or billing, or both providers fail for quota or billing, the bot restores locked keywords to `pending` or `needs_rewrite`. A live batch that selects keywords and publishes none exits 2, including an all-quality-gate failure, unless every keyword was skipped for missing Drive research or Perplexity quota. That research skip exits 0 and leaves the keywords pending. Later commit steps are skipped, so a drained balance or a zero-MDX batch cannot land a commit. A main-branch run that writes MDX commits those files together with the database and can call the deploy hook. Before that commit, `python apps/bot/check_content_mdx.py` rejects MDX the quality gate would fail. When `apps/web/content` changed, the job also installs `apps/web` and runs `npm run check:mdx`, which renders every article with the site MDX compiler. Either check failing skips the commit, so a broken article cannot take down the Vercel build. A main-branch run that publishes at least one article and only otherwise records keyword failures commits `data/keywords.db` as `chore(s01): record keyword status` when no article paths changed, and does not call the deploy hook. `VERCEL_DEPLOY_HOOK_URL` is optional: an empty hook does not fail the job. A push to `main` still deploys when the Vercel Git integration is connected. The hook URL is not passed into the bot step, so the hook is not called before the commit lands.
+If `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `FIRECRAWL_API_KEY` is empty, the job fails before `main.py` runs and does not commit. `PERPLEXITY_API_KEY` is optional. `PEXELS_API_KEY` is optional: when it is empty the job logs a warning, publishes articles with the branded cover, and does not fail. See [article-images.md](./article-images.md). Research comes from a Google Drive packet when `GOOGLE_SERVICE_ACCOUNT_JSON` and `DRIVE_FOLDER_ID` are set. A keyword with no packet is skipped, not failed, when Perplexity is unset or returns quota/401/402/403. A batch of only those skips exits 0 and does not commit. See [drive-research.md](./drive-research.md). Per-article quality-gate failures still mark that keyword `failed` and the batch continues. Outline generation tries OpenAI first and, on failure, Anthropic (`ANTHROPIC_MODEL_WRITING` with the existing `ANTHROPIC_API_KEY`, without `temperature`). Client-side SDK errors are `LLMAPIError`. If OpenAI failed for quota or billing, or both providers fail for quota or billing, the bot restores locked keywords to `pending` or `needs_rewrite`. A live batch that selects keywords and publishes none exits 2, including an all-quality-gate failure, unless every keyword was skipped for missing Drive research or Perplexity quota. That research skip exits 0 and leaves the keywords pending. Later commit steps are skipped, so a drained balance or a zero-MDX batch cannot land a commit. A main-branch run that writes MDX commits those files together with the database and can call the deploy hook. Before that commit, `python apps/bot/check_content_mdx.py` rejects MDX the quality gate would fail. When `apps/web/content` changed, the job also installs `apps/web` and runs `npm run check:mdx`, which renders every article with the site MDX compiler. Either check failing skips the commit, so a broken article cannot take down the Vercel build. A main-branch run that publishes at least one article and only otherwise records keyword failures commits `data/keywords.db` as `chore(s01): record keyword status` when no article paths changed, and does not call the deploy hook. `VERCEL_DEPLOY_HOOK_URL` is optional: an empty hook does not fail the job. A push to `main` still deploys when the Vercel Git integration is connected. The hook URL is not passed into the bot step, so the hook is not called before the commit lands.
 
 ```yaml
 name: Bot - Daily Article Generation
@@ -212,6 +212,7 @@ env:
   OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
   ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
   PERPLEXITY_API_KEY: ${{ secrets.PERPLEXITY_API_KEY }}
+  PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
   FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
   GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
   DRIVE_FOLDER_ID: ${{ secrets.DRIVE_FOLDER_ID }}
@@ -273,7 +274,7 @@ jobs:
       - name: Detect content changes
         id: content_changes
         run: |
-          git add -- apps/web/content apps/web/content/faq monetisation/affiliate_map data/keywords.db
+          git add -- apps/web/content apps/web/content/faq apps/web/public/media monetisation/affiliate_map data/keywords.db
           while IFS= read -r path; do
             [ -z "$path" ] && continue
             git restore --staged -- "$path"
@@ -284,7 +285,7 @@ jobs:
             echo "articles=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
-            if git diff --cached --name-only -- apps/web/content monetisation/affiliate_map | grep -q .; then
+            if git diff --cached --name-only -- apps/web/content apps/web/public/media monetisation/affiliate_map | grep -q .; then
               echo "articles=true" >> "$GITHUB_OUTPUT"
             else
               echo "articles=false" >> "$GITHUB_OUTPUT"
@@ -359,6 +360,7 @@ Set these in GitHub → repo → Settings → Secrets and variables → Actions.
 | `OPENAI_API_KEY` | bot-cron.yml | Yes |
 | `ANTHROPIC_API_KEY` | bot-cron.yml | Yes |
 | `PERPLEXITY_API_KEY` | bot-cron.yml | No. Used only when a selected keyword has no Drive packet. Quota or HTTP 401/402/403 skips that keyword. |
+| `PEXELS_API_KEY` | bot-cron.yml | No. Licensed cover and inline photos for newly written articles. Empty, 401, 429, or a network error keeps the branded cover and still publishes. See [article-images.md](./article-images.md). |
 | `FIRECRAWL_API_KEY` | bot-cron.yml | Yes. Called only on the Perplexity fallback path. |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | bot-cron.yml | No for the job to start. Required to read Drive packets. Raw service-account JSON, or base64 of that JSON. |
 | `DRIVE_FOLDER_ID` | bot-cron.yml | No for the job to start. Required with the service account. The Drive folder id, shared with the service account as Viewer. |
@@ -385,6 +387,7 @@ Run through this after M3 is complete:
 ### Bot pipeline
 - [ ] `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, and `FIRECRAWL_API_KEY` added as GitHub Actions secrets (Cursor Runtime Secrets are not visible to this workflow)
 - [ ] Drive research folder shared with the service account, and `GOOGLE_SERVICE_ACCOUNT_JSON` plus `DRIVE_FOLDER_ID` added as Actions secrets (`docs/drive-research.md`)
+- [ ] `PEXELS_API_KEY` added as a GitHub Actions secret if new articles should include found photos (optional; without it the branded cover is used)
 - [ ] `VERCEL_DEPLOY_HOOK_URL` added as a GitHub Actions secret (optional; a push to `main` still deploys via the Vercel Git integration)
 - [ ] `bot-cron.yml` committed to `.github/workflows/`
 - [ ] Manual trigger (`workflow_dispatch`) tested once — confirms articles generate and commit

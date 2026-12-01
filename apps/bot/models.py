@@ -44,7 +44,7 @@ class GenerationContext(TypedDict):
     outline: dict[str, Any]
 
 
-class Frontmatter(TypedDict):
+class _FrontmatterBase(TypedDict):
     title: str
     description: str
     slug: str
@@ -55,6 +55,14 @@ class Frontmatter(TypedDict):
     author: str
     affiliate_partner: str | None
     schema_type: str
+
+
+class Frontmatter(_FrontmatterBase, total=False):
+    image: str
+    image_alt: str
+    image_credit: str
+    image_credit_url: str
+    image_source_url: str
 
 
 class FAQItem(TypedDict):

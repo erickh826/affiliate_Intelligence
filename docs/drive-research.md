@@ -4,7 +4,7 @@ The daily bot reads verified research from a Google Drive folder, then writes th
 
 `PERPLEXITY_API_KEY` is optional. If a selected keyword has no packet and Perplexity is unset or out of quota, that keyword stays `pending` and the cron does not turn red for that skip.
 
-Branded cover and Open Graph images are not on `main`. They are in open pull request #16 (`cursor/article-covers-referrals-32d1`). This pipeline does not scrape article images. After that pull request merges, the site builds a cover from the article title and keyword.
+Article photos are a separate step after writing. They are not part of the packet. Do not add image files to the Drive folder. When `PEXELS_API_KEY` is set, the bot downloads licensed Pexels photos for the cover and inline images. When that key is missing or the search fails, the article still publishes and the site keeps the branded cover at `/cover/{category}/{slug}`. See [article-images.md](./article-images.md).
 
 ## One-time Drive setup
 
@@ -120,7 +120,7 @@ The title is used as the H1 only when it contains the keyword and is at least 10
 ## What the bot does with the packet
 
 - Talking points and facts are the only claims passed to the writer.
-- Source links are stored as the research sources. The bot does not scrape those pages for images.
+- Source links are stored as the research sources. The bot does not scrape those pages for images. Photos come from Pexels after the article is written, and only when `PEXELS_API_KEY` is set.
 - The disclosure sentence is written under the article H1. The site still shows its standard affiliate note when an enabled program renders a CTA.
 - `cta` is saved as `cta_text` in `monetisation/affiliate_map/{slug}.json`. The button uses it when that program is `enabled` in `monetisation/affiliates.json`. The keyword row's `affiliate_partner` is kept when it is already set.
 - OpenAI writes the outline and Anthropic writes the sections. The existing quality gate, MDX commit, and deploy hook are unchanged.
