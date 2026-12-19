@@ -16,6 +16,7 @@ from urllib.error import URLError
 _LOG = logging.getLogger(__name__)
 _DEPLOY_RETRY_DELAY = 60.0
 
+from article_images import attach_licensed_images
 from db_setup import DB_PATH
 from mdx_safety import prepare_written_mdx
 from models import AffiliateMap, ArticleArtifact, FAQItem, Frontmatter
@@ -23,6 +24,7 @@ from quality_gate import QAResult
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _CONTENT_ROOT = _PROJECT_ROOT / "apps" / "web" / "content"
+_MEDIA_ROOT = _PROJECT_ROOT / "apps" / "web" / "public" / "media"
 _AFFILIATE_MAP_ROOT = _PROJECT_ROOT / "monetisation" / "affiliate_map"
 _AUTHOR_NAME = "Affiliate Intelligence Editorial Team"
 _SCHEMA_TYPE = "Article"
@@ -112,8 +114,25 @@ def _render_frontmatter(
         ("author", frontmatter["author"]),
         ("affiliate_partner", partner),
         ("schema_type", frontmatter["schema_type"]),
-        ("draft", "true" if draft else "false"),
     ]
+    image = str(frontmatter.get("image") or "").strip()
+    if image.startswith("/media/"):
+        fields.extend(
+            [
+                ("image", image),
+                ("image_alt", str(frontmatter.get("image_alt") or "")),
+                ("image_credit", str(frontmatter.get("image_credit") or "")),
+                (
+                    "image_credit_url",
+                    str(frontmatter.get("image_credit_url") or ""),
+                ),
+                (
+                    "image_source_url",
+                    str(frontmatter.get("image_source_url") or ""),
+                ),
+            ]
+        )
+    fields.append(("draft", "true" if draft else "false"))
     lines = ["---"]
     for key, value in fields:
         if key == "draft":
@@ -260,6 +279,25 @@ def build_article_artifact(
     }
 
 
+def _attach_images(
+    artifact: ArticleArtifact, *, media_root: Path, dry_run: bool
+) -> None:
+    try:
+        attach_licensed_images(artifact, media_root=media_root, dry_run=dry_run)
+    except Exception as exc:  # noqa: BLE001
+        _LOG.info(
+            json.dumps(
+                {
+                    "event": "article_images",
+                    "slug": str(artifact.get("slug") or ""),
+                    "status": "fallback",
+                    "reason": "unexpected",
+                    "error": str(exc)[:200],
+                }
+            )
+        )
+
+
 def write_article(
     artifact: ArticleArtifact,
     *,
@@ -267,6 +305,7 @@ def write_article(
     db_path: Path = DB_PATH,
     content_root: Path = _CONTENT_ROOT,
     affiliate_map_root: Path = _AFFILIATE_MAP_ROOT,
+    media_root: Path = _MEDIA_ROOT,
     deploy_post: DeployPost = _default_deploy_post,
     today: date | None = None,
 ) -> MDXWriteResult:
@@ -282,6 +321,7 @@ def write_article(
         raise MDXWriterError("missing article field: category")
     draft = article_is_draft(qa_result)
 
+    _attach_images(artifact, media_root=media_root, dry_run=dry_run)
     if dry_run:
         return MDXWriteResult(slug=slug, skipped=False, draft=draft)
 

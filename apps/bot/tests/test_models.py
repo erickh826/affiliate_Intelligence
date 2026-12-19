@@ -239,7 +239,16 @@ class TestFrontmatter:
             "affiliate_partner",
             "schema_type",
         }
-        assert spec_fields == set(Frontmatter.__annotations__.keys())
+        image_fields = {
+            "image",
+            "image_alt",
+            "image_credit",
+            "image_credit_url",
+            "image_source_url",
+        }
+        assert spec_fields <= set(Frontmatter.__required_keys__)
+        assert image_fields == set(Frontmatter.__optional_keys__)
+        assert set(Frontmatter.__annotations__) == spec_fields | image_fields
 
 
 class TestFAQItem:

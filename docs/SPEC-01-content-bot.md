@@ -28,9 +28,11 @@ data/keywords.db (status=pending)
          │
 [6] Quality Gate ── AUTO-FAIL checks (word count, uniqueness, filler)
          │
-[7] MDX Writer ── write apps/web/content/[category]/[slug].mdx
+[7] Licensed images ── Pexels cover + inline photos when PEXELS_API_KEY is set
          │
-[8] Deploy Trigger ── POST to Vercel Deploy Hook
+[8] MDX Writer ── write apps/web/content/[category]/[slug].mdx
+         │
+[9] Deploy Trigger ── POST to Vercel Deploy Hook
 ```
 
 ---
@@ -68,7 +70,7 @@ Research is Drive-first. `PERPLEXITY_API_KEY` is not required for a green cron. 
 5. A file that matches the slug but is invalid skips that keyword. It is not replaced with a Perplexity call. If Drive is configured and the folder cannot be read, the batch skips the same way.
 6. `python apps/bot/main.py --preview 5` prints the next slugs without locking them or calling any API. Drop a packet for each slug before the cron run.
 
-Branded cover and Open Graph images are not generated on `main`. They live on open pull request #16 (`cursor/article-covers-referrals-32d1`), which renders `/cover/{category}/{slug}` from the article title and keyword. This pipeline does not scrape third-party images. After that pull request merges, a new article gets a cover on the next site build.
+After the quality gate accepts an article, the writer looks up licensed photos. See [article-images.md](./article-images.md). Packets stay research. Do not put images in the Drive folder. When `PEXELS_API_KEY` is set, the bot stores a Pexels cover and up to two inline photos. When the key is missing or the lookup fails, the article still publishes and the site keeps the branded cover at `/cover/{category}/{slug}`. That failure does not fail the keyword or the daily job.
 
 ### 4.1 Firecrawl Scraping (Perplexity fallback only)
 
@@ -245,9 +247,24 @@ draft: false
 apps/web/content/{category}/{slug}.mdx
 apps/web/content/faq/{slug}.faq.json
 monetisation/affiliate_map/{slug}.json    (if new CTA mapping needed)
+apps/web/public/media/{category}/{slug}/  (only when a Pexels photo was saved)
 ```
 
-### 8.3 Deploy Trigger
+### 8.3 Licensed images
+
+**File:** `apps/bot/article_images.py`
+
+Runs after the quality gate and before the MDX file is written. It does not read the Drive packet and it does not scrape the web. Operator setup, the secret name, credits, and fallback are in [article-images.md](./article-images.md).
+
+- Cover search uses the keyword with the year and filler words removed. If no photo alt shares a word with that query, the bot searches a category scene such as "person writing on a laptop".
+- Up to two inline photos are inserted after non-FAQ H2 sections.
+- Each saved file is the Pexels compressed landscape rendition (1200×627), rejected when it is over 800KB or not a JPEG, PNG, or WebP. Originals are not stored.
+- `--dry-run` logs the queries and does not call Pexels or write files.
+- A missing `PEXELS_API_KEY`, an HTTP 401/403/429, or a network error logs `article_images` with `status: fallback` and still writes the article. The branded `/cover/{category}/{slug}` image stays the cover. Auth, rate-limit, and network failures disable further image calls for the rest of that process so the job does not stall or exit non-zero because of photos.
+
+When a cover file is saved, frontmatter gains `image`, `image_alt`, `image_credit`, `image_credit_url`, and `image_source_url` before `draft`. Inline photos are `<Image />` tags in the body.
+
+### 8.4 Deploy Trigger
 
 ```python
 import requests, os
@@ -265,6 +282,7 @@ Triggered when `status == "needs_rewrite"` (set by SPEC-02 GSC feedback loop via
 - Rewrites: H1 title, meta description, first 2 H2 sections
 - Does NOT overwrite: comparison tables, FAQs, affiliate CTAs
 - Updates: `last_reviewed = today` in frontmatter
+- The image step runs again for that new copy. Articles the bot does not rewrite keep their current cover.
 
 ---
 
@@ -290,6 +308,7 @@ Triggered when `status == "needs_rewrite"` (set by SPEC-02 GSC feedback loop via
 | Outline (gpt-4o-mini) | ~$0.001 |
 | 7 sections (claude-haiku) | ~$0.018 |
 | Quality gate | ~$0.002 |
+| Pexels images | $0 |
 | **Total** | **~$0.024** |
 
 At 20 articles/day: ~$0.48/day → ~$14.40/month.
@@ -302,6 +321,7 @@ At 20 articles/day: ~$0.48/day → ~$14.40/month.
 OPENAI_API_KEY=
 ANTHROPIC_API_KEY=
 PERPLEXITY_API_KEY=
+PEXELS_API_KEY=
 FIRECRAWL_API_KEY=
 GOOGLE_SERVICE_ACCOUNT_JSON=
 DRIVE_FOLDER_ID=

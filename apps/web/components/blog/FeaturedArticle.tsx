@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import PhotoCredit from '../media/PhotoCredit';
 import { formatArticleDate, type ArticleSummary } from '../../lib/blog-listing';
 
 interface FeaturedArticleProps {
@@ -13,20 +14,27 @@ export default function FeaturedArticle({ article }: FeaturedArticleProps) {
     <section className="pb-8 pt-12" aria-labelledby="featured-title">
       <div className="layout-container">
         {article ? (
-          <div className="relative mb-6 aspect-[1200/630] overflow-hidden rounded-xl bg-[#0a0a0a]">
-            <Image
-              src={article.image}
-              alt={article.imageAlt}
-              fill
-              priority
-              sizes="(min-width: 1024px) 1120px, 100vw"
-              className="object-cover"
-              unoptimized={article.image.startsWith('/cover/')}
-            />
-            <span className="absolute left-6 top-6 rounded border border-white/35 bg-black/35 px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-white">
-              Featured
-            </span>
-          </div>
+          <figure className="mb-6">
+            <div className="relative aspect-[1200/630] overflow-hidden rounded-xl bg-[#0a0a0a]">
+              <Image
+                src={article.image}
+                alt={article.imageAlt}
+                fill
+                priority
+                sizes="(min-width: 1024px) 1120px, 100vw"
+                className="object-cover"
+                unoptimized={article.image.startsWith('/cover/')}
+              />
+              <span className="absolute left-6 top-6 rounded border border-white/35 bg-black/35 px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-white">
+                Featured
+              </span>
+            </div>
+            {article.credit ? (
+              <figcaption className="px-1 pt-2 text-sm text-secondary">
+                <PhotoCredit model={article.credit} />
+              </figcaption>
+            ) : null}
+          </figure>
         ) : (
           <div className="relative mb-6 grid min-h-[220px] items-end justify-items-start overflow-hidden rounded-xl bg-[#0a0a0a] p-8">
             <div

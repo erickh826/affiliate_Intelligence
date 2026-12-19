@@ -1,4 +1,5 @@
 import { articleDisplayImage } from './article-image';
+import type { PhotoCreditModel } from './licensed-photo';
 import type { Frontmatter, MDXData } from './mdx';
 
 export interface ArticleSummary {
@@ -11,6 +12,7 @@ export interface ArticleSummary {
   href: string;
   image: string;
   imageAlt: string;
+  credit: PhotoCreditModel | null;
 }
 
 export interface TopicLink {
@@ -115,6 +117,7 @@ export function articleSummaryFromFrontmatter(
     href: `/${category}/${slug}`,
     image: image.src,
     imageAlt: image.alt,
+    credit: image.credit,
   };
 }
 

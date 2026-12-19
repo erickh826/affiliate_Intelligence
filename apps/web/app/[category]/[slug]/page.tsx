@@ -16,6 +16,7 @@ import {
 import { rehypeHeadingIds } from '../../../lib/rehype-heading-ids';
 import { buildTableOfContents } from '../../../lib/toc';
 import { articleDisplayImage } from '../../../lib/article-image';
+import PhotoCredit from '../../../components/media/PhotoCredit';
 import {
   activeProgramsForArticle,
   comparisonBannerText,
@@ -192,18 +193,25 @@ export default async function ArticlePage({
             </div>
           </header>
 
-          <figure className="mb-8 overflow-hidden rounded-xl border border-border bg-[#0a0a0a]">
-            <div className="relative aspect-[1200/630]">
-              <Image
-                src={cover.src}
-                alt={cover.alt}
-                fill
-                priority
-                sizes="(min-width: 1024px) 720px, 100vw"
-                className="object-cover"
-                unoptimized={cover.src.startsWith('/cover/')}
-              />
+          <figure className="mb-8">
+            <div className="overflow-hidden rounded-xl border border-border bg-[#0a0a0a]">
+              <div className="relative aspect-[1200/630]">
+                <Image
+                  src={cover.src}
+                  alt={cover.alt}
+                  fill
+                  priority
+                  sizes="(min-width: 1024px) 720px, 100vw"
+                  className="object-cover"
+                  unoptimized={cover.src.startsWith('/cover/')}
+                />
+              </div>
             </div>
+            {cover.credit ? (
+              <figcaption className="px-1 py-2 text-sm text-secondary">
+                <PhotoCredit model={cover.credit} />
+              </figcaption>
+            ) : null}
           </figure>
 
           {showAffiliateDisclosure && monetized ? (

@@ -73,6 +73,7 @@ _SECRET_ENV_VARS = (
     "PERPLEXITY_API_KEY",
     "FIRECRAWL_API_KEY",
     "GOOGLE_SERVICE_ACCOUNT_JSON",
+    "PEXELS_API_KEY",
 )
 _PRIVATE_KEY_PATTERN = re.compile(
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----",
@@ -135,6 +136,9 @@ def _runtime_context() -> dict[str, Any]:
         },
         "drive": {
             "configured": drive_configured(),
+        },
+        "pexels": {
+            "api_key_configured": _key_configured("PEXELS_API_KEY"),
         },
     }
 
