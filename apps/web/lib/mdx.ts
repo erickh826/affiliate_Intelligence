@@ -14,6 +14,10 @@ export interface Frontmatter {
   affiliate_partner: string | null;
   schema_type: string;
   image?: string;
+  image_alt?: string;
+  image_credit?: string;
+  image_credit_url?: string;
+  image_source_url?: string;
   draft?: boolean | string;
 }
 

@@ -92,7 +92,10 @@
    → PASS → publish, with an affiliate CTA only when that program is enabled
 
 5. mdx_writer.py
+   → If PEXELS_API_KEY is set, article_images.py stores a Pexels cover and up to two inline photos
+   → Missing key or image failure keeps the branded cover and still writes the article
    → Write apps/web/content/{category}/{slug}.mdx
+   → Write apps/web/public/media/{category}/{slug}/ when a photo was saved
    → Write apps/web/content/faq/{slug}.faq.json
    → Write monetisation/affiliate_map/{slug}.json (if new CTA needed)
    → UPDATE keywords.db: status='published', published_at=today
@@ -107,7 +110,8 @@
 1. Vercel Build
    → next build reads apps/web/content/*.mdx
    → generateStaticParams() creates static pages per category/slug
-   → /cover/{category}/{slug} renders a branded PNG (next/og) used as the cover and og:image
+   → A file in public/media/{category}/{slug}/ set as frontmatter image is the cover and og:image
+   → Otherwise /cover/{category}/{slug} renders a branded PNG (next/og)
    → cta_injector.ts reads monetisation/affiliates.json by program id → injects <AffiliateCTA>
    → schema_builder.ts generates JSON-LD (Article, FAQPage, BreadcrumbList)
 

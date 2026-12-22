@@ -71,10 +71,12 @@ When the MDX repeats a section title on the very next heading (`## Title` follow
 Each `.mdx` renders as a static page via `generateStaticParams`. Frontmatter maps to:
 - `<title>`: `{title} | {site_name}`
 - `<meta name="description">`: `{description}`
-- Open Graph: `og:title`, `og:description`, `og:image` (via `next/og`)
+- Open Graph: `og:title`, `og:description`, `og:image`
 - Canonical: `https://{domain}/{category}/{slug}/`
 
-Every article, including drafts and newly generated MDX, gets a branded cover at `/cover/{category}/{slug}`. The route is statically generated at build time from the article title, category, and keyword (the slug). The same PNG is the on-page cover, the card image, and the Open Graph / Twitter image. Alt text is `Cover image for {title}. Article about {keyword}.` A file in `public/` set as frontmatter `image` still wins when that file exists. Covers are drawn from the template. They are not copied from crawled articles.
+Every article, including drafts and newly generated MDX, has a branded cover at `/cover/{category}/{slug}`. The route is statically generated at build time from the article title, category, and keyword (the slug). Alt text for that card is `Cover image for {title}. Article about {keyword}.` It is the on-page cover, the card image, and the Open Graph / Twitter image when the article has no stored photo.
+
+A newly written article can also store a licensed Pexels photo. See [article-images.md](./article-images.md). Frontmatter `image` set to a file under `public/media/{category}/{slug}/` wins over the branded card for the on-page cover, cards, JSON-LD `image`, and `og:image`. The photo alt comes from `image_alt`. The page shows a caption: Photo by the photographer on Pexels, with links to the photo page, the photographer, and `https://www.pexels.com`. Inline body photos use the same caption under each image. Existing articles are left on the branded cover until the bot writes them again. Covers are not copied from crawled pages or from the Drive research packet.
 
 ### 4.2 Affiliate CTA Injection
 
@@ -126,7 +128,7 @@ Articles with `[slug].faq.json` inject into `<head>`:
 | robots.txt | Allows all crawlers and points `Sitemap:` at `{siteUrl}/sitemap.xml` |
 | Canonical | Exact page URL on all pages |
 | Structured data | FAQPage, BreadcrumbList, Article schema |
-| Open Graph | `og:title`, `og:description`, `og:image` (the article cover), `og:type=article` |
+| Open Graph | `og:title`, `og:description`, `og:image` (stored Pexels cover when `public/media/...` exists, otherwise the branded `/cover/{category}/{slug}` image), `og:type=article` |
 | Pagination | `rel="next"/"prev"` on category listing pages |
 
 ### Core Web Vitals Targets

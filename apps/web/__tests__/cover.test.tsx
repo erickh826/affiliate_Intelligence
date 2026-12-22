@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import CoverCard from '../components/cover/CoverCard';
-import { articleDisplayImage } from '../lib/article-image';
+import { articleDisplayImage, resolveArticleImage } from '../lib/article-image';
 import {
   articleCoverAlt,
   articleKeyword,
@@ -65,12 +65,22 @@ describe('article covers', () => {
     expect(articles.length).toBe(115);
     for (const article of articles) {
       const image = articleDisplayImage(article.frontmatter);
-      expect(image.src).toBe(
-        coverImagePath(article.frontmatter.category, article.frontmatter.slug),
-      );
-      expect(image.alt.toLowerCase()).toContain(
-        articleKeyword(article.frontmatter.slug),
-      );
+      const resolved = resolveArticleImage(article.frontmatter);
+      if (resolved) {
+        expect(image.src).toBe(resolved);
+        expect(image.alt.length).toBeGreaterThan(0);
+      } else {
+        expect(image.src).toBe(
+          coverImagePath(
+            article.frontmatter.category,
+            article.frontmatter.slug,
+          ),
+        );
+        expect(image.alt.toLowerCase()).toContain(
+          articleKeyword(article.frontmatter.slug),
+        );
+        expect(image.credit).toBeNull();
+      }
     }
   });
 });
